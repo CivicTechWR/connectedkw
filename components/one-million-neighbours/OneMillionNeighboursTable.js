@@ -132,6 +132,7 @@ export default function OneMillionNeighboursTable({
           {selectedRegions.length === 0 && (
             <p className="mb-3">Select neighbourhoods on the map to compare their scores.</p>
           )}
+          <p className="mb-3"><a href="https://onemillionneighbours.ca/the-map/" target="_blank">How scores are calculated ↗︎</a></p>
           <p className="mb-3">Scores: 0 = the Waterloo Region average.</p>
           <div className="font-semibold text-gray-700 mb-2">Access Tiers</div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
