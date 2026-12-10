@@ -4,7 +4,11 @@ import { createPortal } from 'react-dom'
 import dynamic from 'next/dynamic'
 import Legend from './LeafletMapLegend'
 import { BOUNDARY_LEVELS, DEFAULT_LEVEL, areaKey } from 'components/one-million-neighbours/boundaryLevels'
-import { AMENITY_LAYERS } from './amenityLayers'
+import { AMENITY_LAYERS, parkTooltip } from './amenityLayers'
+import findShownArea from './findShownArea'
+import { NARROW_MAP_WIDTH, leftControlsWidth, topControlsHeight } from './controlsClearance'
+import { areaScores } from 'components/one-million-neighbours/utils/calculateCombinedAssetRanks'
+import { getScoreStyle, formatScore } from 'components/one-million-neighbours/scoreFormat'
 import 'leaflet/dist/leaflet.css'
 
 const MapContainer = dynamic(() => import('react-leaflet').then(mod => mod.MapContainer), { ssr: false })
@@ -60,10 +64,13 @@ const treeIconSvg = (size) => `<svg xmlns="http://www.w3.org/2000/svg" width="${
 
 const parksLayerName = `<span style="display:inline-flex;align-items:center;gap:4px">${treeIconSvg(14)}Parks</span>`
 
-// An amenity marker's hover label, one line each, with the first in bold.
+// A park's or amenity marker's hover label, one line each, with the first in bold.
 // Set as text rather than HTML, so names from the data can't add markup.
 const tooltipContent = (lines) => {
   const content = document.createElement('div')
+  // Leaflet's labels don't wrap, so a long line would make a very wide label, cut off at the edge of a phone's map.
+  // These let lines wrap at a set width instead.
+  Object.assign(content.style, { whiteSpace: 'normal', width: 'max-content', maxWidth: '16rem' })
   lines.forEach((line, index) => {
     const row = document.createElement('div')
     row.textContent = line
@@ -89,6 +96,84 @@ const AMENITY_POINT_TO_LAYER = Object.fromEntries(Object.entries(AMENITY_LAYERS)
   },
 ]))
 
+// Parks show their hover label, following the mouse since parks can be large. They sit above the boundaries, so a
+// click on a park is passed to the area underneath, the same as clicking the area itself: it selects the area and
+// opens its popup.
+// Leaflet has no public way to get a layer's map, so this uses its _map.
+const onEachPark = (feature, layer) => {
+  layer.bindTooltip(() => tooltipContent(parkTooltip(feature.properties)), { sticky: true, direction: 'top', offset: [0, -8] })
+  layer.on('click', (e) => {
+    findShownArea(layer._map, e.latlng)?.fire('click', { latlng: e.latlng })
+  })
+}
+
+// The popup for a clicked neighbourhood: its name, the second line from boundaryLevels.js where it has one, its 2025
+// population estimate, and its score for each service, formatted and coloured as in the comparison table.
+// Services that aren't ticked in "Rank neighbourhoods by" are faded, as in the table, since they don't count
+// towards the neighbourhood's colour. Built as text rather than HTML, so names from the data can't add markup.
+// compact: smaller text and tighter rows, so the popup fits below the controls on a narrow map, e.g. a phone
+const areaPopupContent = (feature, assetTypes, selectedAssets, compact) => {
+  const element = (tag, className, text) => {
+    const el = document.createElement(tag)
+    el.className = className
+    if (text !== undefined) el.textContent = text
+    return el
+  }
+  const { name, subtitle, population_2025_estimate } = feature.properties
+  const scores = areaScores(feature.properties)
+  const rowPadding = compact ? 'py-0' : 'py-0.5'
+
+  const content = element('div', compact ? 'text-xs' : 'text-sm')
+  content.appendChild(element('div', `font-semibold leading-tight ${compact ? 'text-sm' : 'text-base'}`, name))
+  if (subtitle) content.appendChild(element('div', 'text-gray-500', subtitle))
+  const population = population_2025_estimate === null || population_2025_estimate === '' ? NaN : Number(population_2025_estimate)
+  if (Number.isFinite(population)) {
+    content.appendChild(element('div', compact ? 'mt-0.5' : 'mt-1', `2025 population estimate: ${population.toLocaleString('en-CA')}`))
+  }
+
+  const rows = element('tbody', '')
+  assetTypes.forEach(({ key, label }) => {
+    const row = element('tr', selectedAssets[key] ? '' : 'opacity-50 grayscale')
+    row.appendChild(element('td', `pr-4 ${rowPadding}`, label))
+    const scoreCell = element('td', `text-right ${rowPadding}`)
+    scoreCell.appendChild(element('span', `inline-block min-w-[2.75rem] px-1 rounded text-center font-medium ${getScoreStyle(scores[key])}`, formatScore(scores[key])))
+    row.appendChild(scoreCell)
+    rows.appendChild(row)
+  })
+  const table = element('table', `w-full ${compact ? 'mt-1' : 'mt-2'}`)
+  table.appendChild(rows)
+  content.appendChild(table)
+
+  content.appendChild(element('div', `text-xs text-gray-500 ${compact ? 'mt-1' : 'mt-2'}`, '0 = Waterloo Region average'))
+  return content
+}
+
+// Opens a neighbourhood's popup where it was clicked, in place of any other popup, and returns it with whether
+// it's compact. Leaflet closes it when the empty map is clicked.
+const openAreaPopup = (map, feature, latlng, assetTypes, selectedAssets) => {
+  const L = require('leaflet')
+  const compact = map.getSize().x < NARROW_MAP_WIDTH
+  // Closing a popup this one replaces first, so it brings the legend back before this one hides it
+  map.closePopup()
+
+  // On a narrow map the legend is the lowest of the controls across the top, so it's hidden while a popup is open
+  // to leave room for the popup below the others. The popup's scores are coloured, so it isn't needed meanwhile.
+  const legend = compact ? map.getContainer().querySelector('.legend-compact') : null
+  if (legend) legend.style.display = 'none'
+
+  const popup = L.popup({
+    maxWidth: 280,
+    // If the popup would open under the map's controls, the map moves it clear of them: beside the open Boundaries
+    // and Amenities lists on a wide map, and below the controls across the top of a narrow one
+    autoPanPaddingTopLeft: compact ? [10, topControlsHeight(map) + 10] : [leftControlsWidth(map) + 10, 10],
+  })
+      .setLatLng(latlng)
+      .setContent(areaPopupContent(feature, assetTypes, selectedAssets, compact))
+      .openOn(map)
+  if (legend) popup.once('remove', () => { legend.style.display = '' })
+  return { popup, compact }
+}
+
 const ParkPatternDefs = () => (
     <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
       <defs>
@@ -100,8 +185,9 @@ const ParkPatternDefs = () => (
     </svg>
 )
 
-// Clears the selection when the map itself is clicked, and follows the boundary radio buttons in the layer control
-function MapController({ setSelectedAreas, featureClickedRef, setRankingLevel }) {
+// Clears the selection when the map itself is clicked, follows the boundary radio buttons in the layer control,
+// and counts the ticked amenity layers (the only overlays) for the Amenities button
+function MapController({ setSelectedAreas, featureClickedRef, setRankingLevel, setShownAmenityCount }) {
   const { useMapEvents } = require('react-leaflet')
 
   useMapEvents({
@@ -116,6 +202,12 @@ function MapController({ setSelectedAreas, featureClickedRef, setRankingLevel })
         // The selected areas belong to the level that was just hidden
         setSelectedAreas([])
       }
+    },
+    overlayadd() {
+      setShownAmenityCount(count => count + 1)
+    },
+    overlayremove() {
+      setShownAmenityCount(count => count - 1)
     },
   })
 
@@ -195,53 +287,47 @@ function LassoSelection({ lassoEnabled, setSelectedAreas }) {
   return null
 }
 
-// On a map narrower than this, e.g. on a phone, the legend goes in the bottom-right corner, because the open
-// Boundaries list leaves no room for it under the zoom buttons
-const NARROW_MAP_WIDTH = 500
-const legendPosition = (map) => map.getSize().x < NARROW_MAP_WIDTH ? 'bottomright' : 'topright'
-
 // The map's top-right corner: the zoom buttons, with the `tools` buttons to their left and the `legend` below.
 // All three are added together so they always come in that order. The tools and legend are React content,
 // rendered into Leaflet controls so they stack with the zoom buttons instead of overlapping them.
 function TopRightControls({ tools, legend }) {
   const { useMap } = require('react-leaflet')
+  const useIsNarrowMap = require('./useIsNarrowMap').default
   const map = useMap()
+  const isNarrow = useIsNarrowMap()
   const [containers, setContainers] = useState(null)
 
   useEffect(() => {
     const L = require('leaflet')
     const zoom = L.control.zoom({ position: 'topright' }).addTo(map)
 
-    const addControl = (className, style = {}, position = 'topright') => {
+    const addControl = (className, style = {}) => {
       const container = L.DomUtil.create('div', className)
       Object.assign(container.style, style)
       // Clicking or scrolling on the control shouldn't clear the selection or move the map
       L.DomEvent.disableClickPropagation(container)
       L.DomEvent.disableScrollPropagation(container)
-      const control = L.control({ position })
-      // The same element every time, since React renders into it and setPosition adds the control again
+      const control = L.control({ position: 'topright' })
       control.onAdd = () => container
       return control.addTo(map)
     }
     // Leaflet puts each control below the last; without `clear` the tools sit to the left of the zoom buttons instead
     const toolsControl = addControl('flex flex-row gap-2', { clear: 'none' })
-    const legendControl = addControl('leaflet-bar', {}, legendPosition(map))
+    const legendControl = addControl('leaflet-bar')
     setContainers({ tools: toolsControl.getContainer(), legend: legendControl.getContainer() })
 
-    // Follow the map's width, e.g. when a phone is turned sideways. setPosition moves the same element, so the
-    // legend's React content goes with it.
-    const moveLegend = () => {
-      if (legendControl.getPosition() !== legendPosition(map)) legendControl.setPosition(legendPosition(map))
-    }
-    map.on('resize', moveLegend)
-
     return () => {
-      map.off('resize', moveLegend)
       zoom.remove()
       toolsControl.remove()
       legendControl.remove()
     }
   }, [map])
+
+  // On a narrow map the legend is kept narrow (see LeafletMapLegend), so it stays clear of the Boundaries and
+  // Amenities buttons on the left
+  useEffect(() => {
+    containers?.legend.classList.toggle('legend-compact', isNarrow)
+  }, [containers, isNarrow])
 
   if (!containers) return null
   return (
@@ -256,12 +342,19 @@ function TopRightControls({ tools, legend }) {
 // rankings: each level's access tiers by area id, e.g. { ada: { '35300001': 2, ... }, ... }
 // selectedAreas: the selected area features, which the parent keeps so the table can show them
 // amenitiesGeojson: a GeoJSON FeatureCollection of points for each layer in AMENITY_LAYERS
-export default function DisseminationAreaMap({ areas, rankings, parksGeojson, amenitiesGeojson, selectedAreas, setSelectedAreas }) {
+// assetTypes, selectedAssets: the services, and which are ticked in "Rank neighbourhoods by", for the popups
+export default function DisseminationAreaMap({
+  areas, rankings, parksGeojson, amenitiesGeojson, assetTypes, selectedAssets, selectedAreas, setSelectedAreas,
+}) {
   // Which level is shown and coloured by its access ranking. The layer control switches the layers itself;
   // this follows it so the legend matches
   const [rankingLevel, setRankingLevel] = useState(DEFAULT_LEVEL)
   const [lassoEnabled, setLassoEnabled] = useState(false)
   const [compareEnabled, setCompareEnabled] = useState(false)
+  // How many amenity layers are ticked, for the Amenities button on a narrow map
+  const [shownAmenityCount, setShownAmenityCount] = useState(0)
+  // The open neighbourhood popup, the area feature it's for, and whether it's compact, e.g. { popup, feature, compact }
+  const popupRef = useRef(null)
 
   const featureClickedRef = useRef(false)
   const lassoEnabledRef = useRef(lassoEnabled)
@@ -283,6 +376,27 @@ export default function DisseminationAreaMap({ areas, rankings, parksGeojson, am
   }, [compareEnabled])
 
   const selectedKeys = useMemo(() => new Set(selectedAreas.map(areaKey)), [selectedAreas])
+
+  // The click handlers below are attached once, when each layer is created, so they read these through refs
+  const selectedKeysRef = useRef(selectedKeys)
+  selectedKeysRef.current = selectedKeys
+  const assetTypesRef = useRef(assetTypes)
+  assetTypesRef.current = assetTypes
+  const selectedAssetsRef = useRef(selectedAssets)
+  selectedAssetsRef.current = selectedAssets
+
+  // A popup always belongs to a selected neighbourhood, so it closes when that neighbourhood is deselected:
+  // with "Select multiple", by the lasso, by clicking the empty map, or by switching boundary level
+  useEffect(() => {
+    const open = popupRef.current
+    if (open?.popup.isOpen() && !selectedKeys.has(areaKey(open.feature))) open.popup.close()
+  }, [selectedKeys])
+
+  // Ticking or unticking a service fades or unfades its score in an open popup
+  useEffect(() => {
+    const open = popupRef.current
+    if (open?.popup.isOpen()) open.popup.setContent(areaPopupContent(open.feature, assetTypes, selectedAssets, open.compact))
+  }, [assetTypes, selectedAssets])
 
   // One style function per level, from its tiers and the selection.
   // react-leaflet restyles a layer's areas whenever its style function changes.
@@ -307,13 +421,20 @@ export default function DisseminationAreaMap({ areas, rankings, parksGeojson, am
 
         if (lassoEnabledRef.current) return
 
-        // "Select multiple" adds or removes the clicked area; otherwise it replaces the selection
+        // "Select multiple" adds or removes the clicked area; otherwise it replaces the selection.
+        // The area's popup opens, unless the click deselected it.
         if (compareEnabledRef.current) {
+          const wasSelected = selectedKeysRef.current.has(areaKey(feature))
           setSelectedAreas(prev => prev.some(f => areaKey(f) === areaKey(feature))
               ? prev.filter(f => areaKey(f) !== areaKey(feature))
               : [...prev, feature])
+          if (wasSelected) return
         } else {
           setSelectedAreas([feature])
+        }
+        popupRef.current = {
+          feature,
+          ...openAreaPopup(layer._map, feature, e.latlng, assetTypesRef.current, selectedAssetsRef.current),
         }
       },
       mouseover: (e) => {
@@ -336,12 +457,14 @@ export default function DisseminationAreaMap({ areas, rankings, parksGeojson, am
     }
   }, [setSelectedAreas])
 
+  // On a phone the map is three-quarters of the screen high, with the sidebar below it, so a neighbourhood's popup
+  // has room below the controls across the top. Beside the sidebar it fills the height.
   if (!isMounted) {
-    return <div className="w-full h-[60vh] md:h-full bg-gray-50 flex items-center justify-center text-gray-400">Loading map...</div>
+    return <div className="w-full h-[75vh] md:h-full bg-gray-50 flex items-center justify-center text-gray-400">Loading map...</div>
   }
 
   return (
-      <div className="w-full h-[60vh] md:h-full overflow-hidden relative">
+      <div className="w-full h-[75vh] md:h-full overflow-hidden relative">
         <ParkPatternDefs />
         <MapContainer
             center={[43.45, -80.5]}
@@ -363,8 +486,14 @@ export default function DisseminationAreaMap({ areas, rankings, parksGeojson, am
           {Object.entries(AMENITY_LAYERS).map(([key, { zIndex }]) => <Pane key={key} name={`amenity-${key}`} style={{ zIndex }} />)}
 
           {/* The boundary levels are radio buttons: the shown one is coloured by its own access ranking */}
-          {/* Both lists stay open, rather than only opening while the mouse is over them */}
-          <TitledLayersControl title="Boundaries" position="topleft" collapsed={false}>
+          {/* Both lists stay open on a wide map. On a narrow one, e.g. a phone, they collapse into dropdown buttons
+              showing the current setting (TitledLayersControl) */}
+          <TitledLayersControl
+              title="Boundaries"
+              summary={BOUNDARY_LEVELS[rankingLevel].shortLabel}
+              closeOnChoice
+              position="topleft"
+          >
             {Object.entries(BOUNDARY_LEVELS).map(([level, { label }]) => areas?.[level] && (
                 <LayersControlBaseLayer key={level} checked={level === DEFAULT_LEVEL} name={label}>
                   <GeoJSON
@@ -377,13 +506,18 @@ export default function DisseminationAreaMap({ areas, rankings, parksGeojson, am
             ))}
           </TitledLayersControl>
 
-          <TitledLayersControl title="Amenities" position="topleft" collapsed={false}>
+          <TitledLayersControl
+              title="Amenities"
+              summary={shownAmenityCount > 0 ? `${shownAmenityCount} shown` : 'None shown'}
+              doneButton
+              position="topleft"
+          >
             {parksGeojson && (
                 <LayersControlOverlay name={parksLayerName}>
                   <GeoJSON
                       data={parksGeojson}
                       style={parkStyle}
-                      interactive={false}
+                      onEachFeature={onEachPark}
                       pane="parks"
                   />
                 </LayersControlOverlay>
@@ -400,6 +534,7 @@ export default function DisseminationAreaMap({ areas, rankings, parksGeojson, am
                 setSelectedAreas={setSelectedAreas}
                 featureClickedRef={featureClickedRef}
                 setRankingLevel={setRankingLevel}
+                setShownAmenityCount={setShownAmenityCount}
             />
             <LassoSelection
                 lassoEnabled={lassoEnabled}

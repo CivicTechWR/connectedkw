@@ -2,7 +2,8 @@
 import { useEffect, useRef } from 'react'
 import { useMap } from 'react-leaflet'
 import L from 'leaflet'
-import leafletPip from 'leaflet-pip'
+import findShownArea from './findShownArea'
+import { leftControlsWidth } from './controlsClearance'
 import 'leaflet.photon/leaflet.photon.css'
 import './addressSearch.css'
 
@@ -79,22 +80,15 @@ export default function AddressSearch({ onAreaFound }) {
         keyboard: false,
       }).bindTooltip(() => pinLabel(feature), { direction: 'top', offset: [0, -34] }).addTo(map)
 
-      // Only the shown level's areas are on the map, and only boundary areas have a level, so this looks through
-      // the shown level. leaflet-pip only needs something with eachLayer.
-      const shownAreas = { eachLayer: (fn) => map.eachLayer(layer => layer.feature?.properties?.level && fn(layer)) }
-      const [area] = leafletPip.pointInLayer([lng, lat], shownAreas, true)
-
+      const area = findShownArea(map, latlng)
       if (!area) {
         map.setView(latlng, ADDRESS_ZOOM)
         return
       }
 
       // Fit the whole area beside the Boundaries and Amenities lists, when the map is wide enough to leave room
-      const leftControls = map.getContainer().querySelector('.leaflet-top.leaflet-left')
-      const controlsWidth = leftControls?.offsetWidth ?? 0
-      const leftPadding = map.getSize().x - controlsWidth > 320 ? controlsWidth : 0
       map.fitBounds(area.getBounds(), {
-        paddingTopLeft: [leftPadding + 20, 20],
+        paddingTopLeft: [leftControlsWidth(map) + 20, 20],
         paddingBottomRight: [20, 20],
         maxZoom: ADDRESS_ZOOM,
       })

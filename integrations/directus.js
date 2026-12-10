@@ -995,24 +995,14 @@ const getDisseminationAreas = async () => {
 };
 
 const getAggregateDisseminationAreas = async () => {
-  const [areas, names] = await Promise.all([
-    directus.request(
-      readItems('ada_with_scores', {
-        fields: ['ADAUID', ...BOUNDARY_FIELDS],
-        limit: -1,
-      })
-    ),
-    // ada_with_scores has no names, so they come from the 2021 ADA data, whose DGUIDs end in the ADAUID
-    directus.request(
-      readItems('Waterloo_Region_ADAs', {
-        fields: ['DGUID', 'GEO_NAME'],
-        limit: -1,
-      })
-    ),
-  ]);
+  const data = await directus.request(
+    readItems('ada_with_scores_and_names', {
+      fields: ['ADAUID', 'name', ...BOUNDARY_FIELDS],
+      limit: -1,
+    })
+  );
 
-  const namesById = new Map(names.map(({ DGUID, GEO_NAME }) => [DGUID.slice(-8), GEO_NAME]));
-  return areas.map(area => ({ ...area, GEO_NAME: namesById.get(area.ADAUID) ?? null }))
+  return data
 };
 
 // Census subdivisions, i.e. the region's seven municipalities
@@ -1051,20 +1041,9 @@ const getPlanningBoundaries = async () => {
   return data
 };
 
-const getParks = async () => {
-  const data = await directus.request(
-    readItems('parks', {
-      fields: ['geometry'],
-      limit: -1,
-    })
-  );
-
-  return data
-};
-
-// Amenity points for the map's "Amenities" layers, with only the fields their hover labels use.
-// Each collection has its own function rather than one that takes a collection name, because this file's
-// exports are server actions that browsers can call.
+// Parks and amenity points for the map's "Amenities" layers, with only the fields their hover labels use
+// (components/maps/amenityLayers.js). Each collection has its own function rather than one that takes a
+// collection name, because this file's exports are server actions that browsers can call.
 const getAmenityPoints = (collection, fields) => directus.request(
   readItems(collection, {
     fields: [...fields, 'geometry'],
@@ -1072,12 +1051,23 @@ const getAmenityPoints = (collection, fields) => directus.request(
   })
 );
 
-const getChildcare = async () => getAmenityPoints('childcare', ['name']);
-const getCommunitySpaces = async () => getAmenityPoints('community', ['name', 'description']);
-const getHealthcare = async () => getAmenityPoints('health', ['name', 'type']);
-const getLibraries = async () => getAmenityPoints('libraries', ['name']);
-const getSchools = async () => getAmenityPoints('schools', ['name']);
-const getTransit = async () => getAmenityPoints('transit', ['name']);
+const getParks = async () => getAmenityPoints('parks', ['name', 'nearby_population_2025_estimate']);
+const getChildcare = async () => getAmenityPoints('childcare', [
+  'name', 'program_options', 'language', 'nearby_children_under_10_2025_estimate',
+]);
+const getCommunitySpaces = async () => getAmenityPoints('community', [
+  'name', 'description', 'nearby_population_2025_estimate',
+]);
+const getHealthcare = async () => getAmenityPoints('health', ['name', 'type', 'nearby_population_2025_estimate']);
+const getLibraries = async () => getAmenityPoints('libraries', ['name', 'nearby_population_2025_estimate']);
+const getSchools = async () => getAmenityPoints('schools', [
+  'name', 'operator', 'language', 'nearby_children_under_20_2025_estimate',
+]);
+const getTransit = async () => getAmenityPoints('transit', [
+  'name', 'operator', 'light_rail', 'nearby_routes',
+  'shelter_confirmed', 'bench_confirmed', 'light_confirmed', 'bin_confirmed',
+  'pedestrian_commuters_2025_estimate', 'transit_commuters_2025_estimate',
+]);
 
 export {
   getEvents,

@@ -151,6 +151,8 @@ export default function OneMillionNeighboursComponent({ boundaries, parks, ameni
                 rankings={rankings}
                 parksGeojson={parksGeoJSON}
                 amenitiesGeojson={amenitiesGeoJSON}
+                assetTypes={ASSET_TYPES}
+                selectedAssets={selectedAssets}
                 selectedAreas={selectedAreas}
                 setSelectedAreas={setSelectedAreas}
               />
