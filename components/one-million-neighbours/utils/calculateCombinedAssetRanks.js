@@ -1,132 +1,78 @@
-// Calculate the combined rank of each Neighbourhood based on the selected filters
+// Rank areas into three access tiers (1 = most access, 2 = average, 3 = least) from the assets ticked in the table.
+//
+// Every boundary level (municipalities, wards, ADAs, planning areas, DAs) is ranked the same way, separately from
+// the other levels: each area's scores for the selected assets are averaged into a combined metric, the areas are
+// sorted by it, and the top, middle and bottom thirds become tiers 1, 2 and 3.
+//
+// The scores are used as the data provides them. The DA scores are z-scores across all DAs (mean 0, standard
+// deviation 1 for every asset). At the other levels the scores aren't re-standardized, so how spread out they are
+// differs from asset to asset, and the assets that vary most between areas count for more in the combined metric.
 
-// neighbourhoodFilters is an array of [{filterName: boolean}]
-// neighbourhoodData is an array of objects with at least the following keys:
-// {
-//     "GEO_NAME": "Uptown Waterloo",
-//     "population_2021": 86919,
-//     "assets_parks_count": 5,
-//     "assets_schools_count": 5,
-//     "assets_libraries_count": 5,
-//     "assets_health_count": 5,
-//     "assets_transit_count": 5,
-//     "assets_community_spaces_count": 5,
-// }
-export default function calculateCombinedAssetRanks(neighbourhoodFilters, neighbourhoodData) {
-    
-    // If there are less than 2 neighbourhoods, return the original data with a combined_rank of 1
-    if (neighbourhoodData.length < 2) {
-        return neighbourhoodData.map((neighbourhood) => ({ ...neighbourhood, combined_rank: 1 }));
+import { SCORE_FIELDS } from '../boundaryLevels'
+
+// Asset keys, in the order their scores are added up
+export const ASSET_KEYS = Object.keys(SCORE_FIELDS)
+
+// filters is the table's ticked assets, e.g. { parks: true, schools: false, ... }
+// getScore(area, key) returns the area's score for one asset
+// Returns copies of the areas, sorted from most to least access, with combined_metric and combined_rank added
+export function rankByCombinedMetric(areas, filters, getScore) {
+    // With fewer than 2 areas there is nothing to compare, so everything is in the first group
+    if (areas.length < 2) {
+        return areas.map((area) => ({ ...area, combined_rank: 1 }));
     }
-    // Helper function to calculate the mean (average) of an array of numbers.
-    const getMean = (arr) => arr.reduce((acc, val) => acc + val, 0) / arr.length;
 
-    // Helper function to calculate the sample standard deviation.
-    // R's sd() function uses n-1 in the denominator, so we do the same here for consistency.
-    const getStdDev = (arr) => {
-        const mean = getMean(arr);
-        if (arr.length < 2) return 0; // Sample standard deviation is not defined for a single value.
-        // Calculate the sum of squared differences from the mean.
-        const sumOfSquares = arr.map(value => Math.pow(value - mean, 2)).reduce((a, b) => a + b, 0);
-        // Divide by n-1 for the sample standard deviation.
-        return Math.sqrt(sumOfSquares / (arr.length - 1));
-    };
-
-
-    // --- Step 1: Calculate per capita data ---
-    const perCapitaData = neighbourhoodData.map(neighbourhood => ({
-        ...neighbourhood,
-        parks_per_capita: neighbourhood.assets_parks_count / neighbourhood.population_2021,
-        schools_per_capita: neighbourhood.assets_schools_count / neighbourhood.population_2021,
-        libraries_per_capita: neighbourhood.assets_libraries_count / neighbourhood.population_2021,
-        health_per_capita: neighbourhood.assets_health_count / neighbourhood.population_2021,
-        transit_per_capita: neighbourhood.assets_transit_count / neighbourhood.population_2021,
-        community_spaces_per_capita: neighbourhood.assets_community_spaces_count / neighbourhood.population_2021,
-    }));
-
-    // --- Step 2: Standardize data (get means and standard deviations first) ---
-    // Create arrays of each per-capita metric to easily calculate stats.
-    const parksPerCapita = perCapitaData.map(d => d.parks_per_capita);
-    const schoolsPerCapita = perCapitaData.map(d => d.schools_per_capita);
-    const librariesPerCapita = perCapitaData.map(d => d.libraries_per_capita);
-    const healthPerCapita = perCapitaData.map(d => d.health_per_capita);
-    const transitPerCapita = perCapitaData.map(d => d.transit_per_capita);
-    const communitySpacesPerCapita = perCapitaData.map(d => d.community_spaces_per_capita);
-
-    // Calculate the mean for each metric.
-    const meanParks = getMean(parksPerCapita);
-    const meanSchools = getMean(schoolsPerCapita);
-    const meanLibraries = getMean(librariesPerCapita);
-    const meanHealth = getMean(healthPerCapita);
-    const meanTransit = getMean(transitPerCapita);
-    const meanCommunitySpaces = getMean(communitySpacesPerCapita);
-
-    // Calculate the standard deviation for each metric.
-    const sdParks = getStdDev(parksPerCapita);
-    const sdSchools = getStdDev(schoolsPerCapita);
-    const sdLibraries = getStdDev(librariesPerCapita);
-    const sdHealth = getStdDev(healthPerCapita);
-    const sdTransit = getStdDev(transitPerCapita);
-    const sdCommunitySpaces = getStdDev(communitySpacesPerCapita);
-
-    // --- Step 3: Calculate standardized values and the combined metric ---
-    // If a filter is not selected (value is false), its standardized value is set to 0 so it is not included in the combined metric.
-    // Ternary explained: (if this condition is true) ? (use this value) : (if it is false, use this value)
-    const standardizedData = perCapitaData.map(neighbourhood => {
-
-        const parks_std = neighbourhoodFilters.parks ? (neighbourhood.parks_per_capita - meanParks) / sdParks : 0;
-        const schools_std = neighbourhoodFilters.schools ? (neighbourhood.schools_per_capita - meanSchools) / sdSchools : 0;
-        const libraries_std = neighbourhoodFilters.libraries ? (neighbourhood.libraries_per_capita - meanLibraries) / sdLibraries : 0;
-        const health_std = neighbourhoodFilters.health ? (neighbourhood.health_per_capita - meanHealth) / sdHealth : 0;
-        const transit_std = neighbourhoodFilters.transit ? (neighbourhood.transit_per_capita - meanTransit) / sdTransit : 0;
-        const community_spaces_std = neighbourhoodFilters.community_spaces ? (neighbourhood.community_spaces_per_capita - meanCommunitySpaces) / sdCommunitySpaces : 0;
-
-        // The combined metric is the average of the 6 standardized metrics.
-        const combined_metric = Math.round((parks_std + schools_std + libraries_std + health_std + transit_std + community_spaces_std) / 6 * 1000000) / 1000000;
-
-        return {
-            ...neighbourhood,
-            parks_per_capita_standardized: parks_std,
-            schools_per_capita_standardized: schools_std,
-            libraries_per_capita_standardized: libraries_std,
-            health_per_capita_standardized: health_std,
-            transit_per_capita_standardized: transit_std,
-            community_spaces_per_capita_standardized: community_spaces_std,
-            combined_metric: combined_metric,
-        };
+    // The combined metric is the average of the scores. An asset that isn't selected counts as 0,
+    // so it doesn't move the combined metric. Dividing by the full number of assets doesn't change the order.
+    const scoredAreas = areas.map(area => {
+        const total = ASSET_KEYS.reduce((sum, key) => sum + (filters[key] ? getScore(area, key) : 0), 0);
+        return { ...area, combined_metric: Math.round(total / ASSET_KEYS.length * 1000000) / 1000000 };
     });
 
-    // --- Step 4: Sort by the combined metric and assign rank ---
-    // Sort in descending order (highest combined_metric first).
-    const sortedData = standardizedData.sort((a, b) => b.combined_metric - a.combined_metric);
+    // Sort in descending order (highest combined_metric first)
+    const sortedAreas = scoredAreas.sort((a, b) => b.combined_metric - a.combined_metric);
 
-    // Split sorted data into rank groups based on combined metric
-    const combined_metric_max = sortedData[0].combined_metric;
-    const combined_metric_min = sortedData[sortedData.length - 1].combined_metric;
+    const combined_metric_max = sortedAreas[0].combined_metric;
+    const combined_metric_min = sortedAreas[sortedAreas.length - 1].combined_metric;
     const combined_metric_range = combined_metric_max - combined_metric_min;
     const getRankFromMetric = (combined_metric, index) => {
-
-        // If the metric is zero, always make sure it's in the 3rd group
+        // The lowest-scoring area always goes in the 3rd group
         const combined_metric_percent = (combined_metric - combined_metric_min) / combined_metric_range * 100;
         if (combined_metric_percent === 0) return 3;
 
-        // Otherwise group them based on their sorted position
-        // Top third is in group 1
-        // Middle third is in group 2
-        // Bottom third is in group 3
-        if (index < (sortedData.length / 3)) {
+        // Otherwise group them by their sorted position:
+        // top third in group 1, middle third in group 2, bottom third in group 3
+        if (index < (sortedAreas.length / 3)) {
             return 1;
-        } else if (index < (sortedData.length / 3 * 2)) {
+        } else if (index < (sortedAreas.length / 3 * 2)) {
             return 2;
         } else {
             return 3;
         }
     }
 
-    const rankedData = sortedData.map((neighbourhood, index) => ({
-        ...neighbourhood,
-        combined_rank: getRankFromMetric(neighbourhood.combined_metric, index),
+    return sortedAreas.map((area, index) => ({
+        ...area,
+        combined_rank: getRankFromMetric(area.combined_metric, index),
+    }));
+}
+
+// An area's score for one asset. A missing score counts as 0, i.e. as the regional average for that asset.
+const readScore = (area, key) => {
+    const value = area[SCORE_FIELDS[key]];
+    if (value === null || value === undefined || value === '') return 0;
+    return Number.isFinite(Number(value)) ? Number(value) : 0;
+};
+
+// Rank the areas of one boundary level. Each area needs the score columns in SCORE_FIELDS.
+//
+// Returns copies of the areas, sorted from most to least access, with combined_metric and combined_rank added,
+// and scores: each asset's score keyed by asset, e.g. { parks: 1.2, schools: -0.3, ... }, which the table shows
+export default function calculateAreaRanks(filters, areas) {
+    const scoredAreas = areas.map(area => ({
+        ...area,
+        scores: Object.fromEntries(ASSET_KEYS.map(key => [key, readScore(area, key)])),
     }));
 
-    return rankedData;
+    return rankByCombinedMetric(scoredAreas, filters, (area, key) => area.scores[key]);
 }

@@ -20,6 +20,8 @@ import { getServerSession } from "next-auth"
 import { options } from "utils/auth/options"
 
 import { revalidatePath } from 'next/cache';
+import { SCORE_FIELDS } from 'components/one-million-neighbours/boundaryLevels';
+
 const directus = createDirectus(process.env.DIRECTUS_URL)
   .with(rest())
   .with(staticToken(process.env.DIRECTUS_TOKEN));
@@ -977,10 +979,71 @@ const getNeighbourhoodGeography = async () => {
   return data
 };
 
+// The One Million Neighbours boundary datasets all have a 2025 population estimate and the same 2025 score
+// for each service, which are used to rank areas into access tiers
+const BOUNDARY_FIELDS = ['population_2025_estimate', ...Object.values(SCORE_FIELDS), 'geometry']
+
 const getDisseminationAreas = async () => {
   const data = await directus.request(
-    readItems('onemill_season9_test', {
-      fields: ['DAUID', 'city', 'LANDAREA', 'population_2021', 'population_2025_estimate', 'geometry'],
+    readItems('map_for_web', {
+      fields: ['DAUID', 'city', ...BOUNDARY_FIELDS],
+      limit: -1,
+    })
+  );
+
+  return data
+};
+
+const getAggregateDisseminationAreas = async () => {
+  const [areas, names] = await Promise.all([
+    directus.request(
+      readItems('ada_with_scores', {
+        fields: ['ADAUID', ...BOUNDARY_FIELDS],
+        limit: -1,
+      })
+    ),
+    // ada_with_scores has no names, so they come from the 2021 ADA data, whose DGUIDs end in the ADAUID
+    directus.request(
+      readItems('Waterloo_Region_ADAs', {
+        fields: ['DGUID', 'GEO_NAME'],
+        limit: -1,
+      })
+    ),
+  ]);
+
+  const namesById = new Map(names.map(({ DGUID, GEO_NAME }) => [DGUID.slice(-8), GEO_NAME]));
+  return areas.map(area => ({ ...area, GEO_NAME: namesById.get(area.ADAUID) ?? null }))
+};
+
+// Census subdivisions, i.e. the region's seven municipalities
+const getCensusSubdivisions = async () => {
+  const data = await directus.request(
+    readItems('csd_with_scores', {
+      fields: ['CSDUID', 'CSDNAME', ...BOUNDARY_FIELDS],
+      limit: -1,
+    })
+  );
+
+  return data
+};
+
+// City wards in Kitchener, Waterloo and Cambridge
+const getWards = async () => {
+  const data = await directus.request(
+    readItems('wards_with_scores', {
+      fields: ['WARD', 'CITY', ...BOUNDARY_FIELDS],
+      limit: -1,
+    })
+  );
+
+  return data
+};
+
+// Each city's own planning boundaries, e.g. Kitchener planning communities and township settlement areas
+const getPlanningBoundaries = async () => {
+  const data = await directus.request(
+    readItems('planning_boundaries_with_scores', {
+      fields: ['NAME', 'TYPE', ...BOUNDARY_FIELDS],
       limit: -1,
     })
   );
@@ -990,7 +1053,7 @@ const getDisseminationAreas = async () => {
 
 const getParks = async () => {
   const data = await directus.request(
-    readItems('parks_da', {
+    readItems('parks', {
       fields: ['geometry'],
       limit: -1,
     })
@@ -998,6 +1061,23 @@ const getParks = async () => {
 
   return data
 };
+
+// Amenity points for the map's "Amenities" layers, with only the fields their hover labels use.
+// Each collection has its own function rather than one that takes a collection name, because this file's
+// exports are server actions that browsers can call.
+const getAmenityPoints = (collection, fields) => directus.request(
+  readItems(collection, {
+    fields: [...fields, 'geometry'],
+    limit: -1,
+  })
+);
+
+const getChildcare = async () => getAmenityPoints('childcare', ['name']);
+const getCommunitySpaces = async () => getAmenityPoints('community', ['name', 'description']);
+const getHealthcare = async () => getAmenityPoints('health', ['name', 'type']);
+const getLibraries = async () => getAmenityPoints('libraries', ['name']);
+const getSchools = async () => getAmenityPoints('schools', ['name']);
+const getTransit = async () => getAmenityPoints('transit', ['name']);
 
 export {
   getEvents,
@@ -1033,5 +1113,15 @@ export {
   getNeighbourhoodData,
   getNeighbourhoodGeography,
   getDisseminationAreas,
+  getAggregateDisseminationAreas,
+  getCensusSubdivisions,
+  getWards,
+  getPlanningBoundaries,
   getParks,
+  getChildcare,
+  getCommunitySpaces,
+  getHealthcare,
+  getLibraries,
+  getSchools,
+  getTransit,
 };

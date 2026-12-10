@@ -1,4 +1,14 @@
-export default function AssetFilters({ selectedAssets, onAssetToggle, assetTypes }) {
+// The services the map ranks neighbourhoods by, and the button that opens the detailed comparison table below
+// the map. The table's own checkboxes use the same selectedAssets, so the two stay in step.
+// selectedAreaCount: how many neighbourhoods are selected on the map, shown on the button while the table is closed
+export default function AssetFilters({
+    selectedAssets,
+    onAssetToggle,
+    assetTypes,
+    selectedAreaCount = 0,
+    isComparisonOpen = false,
+    onComparisonToggle,
+}) {
     const selectedAssetCount = Object.values(selectedAssets).filter(Boolean).length;
 
     return (
@@ -25,6 +35,24 @@ export default function AssetFilters({ selectedAssets, onAssetToggle, assetTypes
                           );
                       })}
                   </div>
+                  <button
+                    type="button"
+                    onClick={onComparisonToggle}
+                    aria-expanded={isComparisonOpen}
+                    aria-controls="detailed-comparison"
+                    className="mt-6 w-full flex items-center justify-between gap-2 px-4 py-3 rounded-lg bg-blue-600 text-white text-sm font-medium text-left hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors"
+                  >
+                      <span>
+                          {isComparisonOpen ? 'Hide detailed comparison' : 'See detailed comparison'}
+                          {!isComparisonOpen && selectedAreaCount > 0 && (
+                            <span className="font-normal text-blue-100"> ({selectedAreaCount} selected)</span>
+                          )}
+                      </span>
+                      <svg className={`w-4 h-4 flex-shrink-0 transform transition-transform ${isComparisonOpen ? 'rotate-180' : ''}`}
+                           fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                  </button>
               </section>
           </div>
       </aside>
