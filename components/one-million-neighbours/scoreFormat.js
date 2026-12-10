@@ -3,16 +3,23 @@
 
 // Tailwind classes colouring a score: green above average, pink around average, purple below average.
 // ±0.43 splits a normal distribution into thirds, like the map's three access tiers
+// This table only uses yellow for true zero, and red and green with varying strengths, to better illustrate the components of the combined score for each boundary
 export const getScoreStyle = (scoreVal) => {
   const score = parseFloat(scoreVal);
   if (isNaN(score)) return 'bg-transparent text-gray-900';
 
+  // Most access
   if (score >= 1.0) return 'bg-[#00B88A]/30 text-[#006b50]';
-  if (score >= 0.43) return 'bg-[#00B88A]/15 text-[#006b50]';
-  if (score <= -1.0) return 'bg-[#DB162F]/30 text-[#404373]';
-  if (score <= -0.43) return 'bg-[#DB162F]/15 text-[#404373]';
-  if (Math.abs(score) < 0.15) return 'bg-[#FFC800]/10 text-[#8a3463]';
-  return 'bg-[#FFC800]/25 text-[#8a3463]';
+  if (score >= 0.43) return 'bg-[#00B88A]/20 text-[#006b50]';
+  if (score > 0.05) return 'bg-[#00B88A]/10 text-[#006b50]';
+
+  // Least access
+  if (score <= -1.0) return 'bg-[#DB162F]/30 text-[#8a3463]';
+  if (score <= -0.43) return 'bg-[#DB162F]/20 text-[#8a3463]';
+  if (score < -0.05) return 'bg-[#DB162F]/10 text-[#8a3463]';
+  
+  // Zero (between -0.05 and 0.05): true average
+  return 'bg-[#FFC800]/10 text-[#8a3463]';
 };
 
 // One decimal place with a sign, e.g. +1.2, 0.0, −0.4
