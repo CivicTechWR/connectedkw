@@ -414,19 +414,20 @@ export default function DisseminationAreaMap({ areas, rankings, parksGeojson, am
                         onClick={() => setLassoEnabled(!lassoEnabled)}
                         title="Toggle Lasso"
                         aria-pressed={lassoEnabled}
-                        className={`p-2 flex items-center justify-center bg-white rounded shadow-md border-2 transition-colors ${lassoEnabled ? 'border-blue-500 text-blue-500 bg-blue-50' : 'border-transparent text-gray-700 hover:bg-gray-50'}`}
+                        className={`pt-1 px-1 flex flex-col bg-white rounded shadow-md border-2 transition-colors ${lassoEnabled ? 'border-blue-500 text-blue-500 bg-blue-50' : 'border-transparent text-gray-700 hover:bg-gray-50'}`}
                     >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                      <svg className="w-5 h-5 mx-auto" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M7 22a5 5 0 0 1-2-4" />
                         <path strokeLinecap="round" strokeLinejoin="round" d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1" />
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" />
                       </svg>
+                      <small>Draw Selection</small>
                     </button>
                     <button
                         onClick={() => setCompareEnabled(!compareEnabled)}
                         title="Select multiple"
                         aria-pressed={compareEnabled}
-                        className={`p-2 bg-white rounded shadow border-2 transition-colors ${compareEnabled ? 'border-blue-500 text-blue-500 bg-blue-50' : 'border-transparent text-gray-700 hover:bg-gray-100'}`}
+                        className={`pt-1 px-1 flex flex-col bg-white rounded shadow border-2 transition-colors ${compareEnabled ? 'border-blue-500 text-blue-500 bg-blue-50' : 'border-transparent text-gray-700 hover:bg-gray-100'}`}
                     >
                       <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -438,10 +439,12 @@ export default function DisseminationAreaMap({ areas, rankings, parksGeojson, am
                           strokeWidth="2"
                           strokeLinecap="round"
                           strokeLinejoin="round"
+                          className="mx-auto"
                       >
                         <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                         <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                       </svg>
+                      <small>Multi-Select</small>
                     </button>
                   </>
                 }
