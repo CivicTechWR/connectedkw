@@ -17,16 +17,19 @@ export const SCORE_FIELDS = {
 }
 
 // In the order the layer control lists them, largest areas first.
+// shortLabel is shown on the Boundaries button when the list is collapsed on a phone.
 // coverageNote is shown in the legend for levels that don't cover the whole region.
 export const BOUNDARY_LEVELS = {
     csd: {
         label: 'Municipalities',
+        shortLabel: 'Municipalities',
         legendTitle: 'Access ranking (municipalities)',
         getId: area => area.CSDUID,
         getName: area => area.CSDNAME,
     },
     wards: {
         label: 'Wards',
+        shortLabel: 'Wards',
         legendTitle: 'Access ranking (wards)',
         coverageNote: 'Kitchener, Waterloo and Cambridge only',
         // e.g. "Cambridge Ward 1", which already includes the city
@@ -35,13 +38,15 @@ export const BOUNDARY_LEVELS = {
     },
     ada: {
         label: 'Aggregate dissemination areas',
+        shortLabel: 'ADAs',
         legendTitle: 'Access ranking (ADAs)',
         getId: area => area.ADAUID,
-        // The ADA scores have no names, so GEO_NAME is joined from the 2021 ADA data when it's fetched
-        getName: area => area.GEO_NAME || `Aggregate dissemination area ${area.ADAUID}`,
+        // e.g. "Breslau, Bloomingdale, Maryhill"
+        getName: area => area.name || `Aggregate dissemination area ${area.ADAUID}`,
     },
     planning: {
         label: 'Planning areas',
+        shortLabel: 'Planning areas',
         legendTitle: 'Access ranking (planning areas)',
         coverageNote: 'Cities and township settlement areas only',
         // Each city defines its own, e.g. "Kitchener Planning Community". NAME is unique across all of them.
@@ -51,6 +56,7 @@ export const BOUNDARY_LEVELS = {
     },
     da: {
         label: 'Dissemination areas',
+        shortLabel: 'DAs',
         legendTitle: 'Access ranking (DAs)',
         getId: area => area.DAUID,
         getName: area => `Dissemination area ${area.DAUID}`,

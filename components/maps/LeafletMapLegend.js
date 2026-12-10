@@ -3,10 +3,10 @@
 const Legend = ({ categories, title = 'Legend', note }) => {
     if (!categories || categories.length === 0) return null
 
-    // On a narrow map the legend is in the bottom-right corner, beside the open Amenities list. There it's kept
-    // narrow, with the title and note wrapping, so it doesn't cover the list.
+    // On a narrow map, e.g. a phone, the map marks the legend's box legend-compact. The legend is then kept narrow,
+    // with the title and note wrapping, so it stays clear of the Boundaries and Amenities buttons.
     return (
-      <div className="legend bg-white p-2 [.leaflet-bottom_&]:max-w-[7rem]">
+      <div className="legend bg-white p-2 [.legend-compact_&]:max-w-[7rem]">
         <p className="font-semibold text-black mb-2">{title}</p>
         {categories.map((category, index) => (
           <div key={index} className="legend-item flex items-center gap-2">
@@ -14,7 +14,9 @@ const Legend = ({ categories, title = 'Legend', note }) => {
             <div className="legend-item-label">{category.label}</div>
           </div>
         ))}
-        {note && <p className="text-xs text-gray-500 mt-2 max-w-[12rem]">{note}</p>}
+        {/* A div rather than a paragraph: globals.css gives every <p> the theme's text colour, which would override
+            the grey */}
+        {note && <div className="text-xs text-gray-500 mt-2 max-w-[12rem]">{note}</div>}
       </div>
     )
   }

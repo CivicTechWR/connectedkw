@@ -64,14 +64,18 @@ const readScore = (area, key) => {
     return Number.isFinite(Number(value)) ? Number(value) : 0;
 };
 
+// An area's score for each asset, keyed by asset, e.g. { parks: 1.2, schools: -0.3, ... }, as the ranking reads
+// them. The table and the map's neighbourhood popups show these.
+export const areaScores = (area) => Object.fromEntries(ASSET_KEYS.map(key => [key, readScore(area, key)]));
+
 // Rank the areas of one boundary level. Each area needs the score columns in SCORE_FIELDS.
 //
 // Returns copies of the areas, sorted from most to least access, with combined_metric and combined_rank added,
-// and scores: each asset's score keyed by asset, e.g. { parks: 1.2, schools: -0.3, ... }, which the table shows
+// and scores: from areaScores
 export default function calculateAreaRanks(filters, areas) {
     const scoredAreas = areas.map(area => ({
         ...area,
-        scores: Object.fromEntries(ASSET_KEYS.map(key => [key, readScore(area, key)])),
+        scores: areaScores(area),
     }));
 
     return rankByCombinedMetric(scoredAreas, filters, (area, key) => area.scores[key]);

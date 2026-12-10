@@ -2,7 +2,8 @@
 import { useEffect, useRef } from 'react'
 import { useMap } from 'react-leaflet'
 import L from 'leaflet'
-import leafletPip from 'leaflet-pip'
+import findShownArea from './findShownArea'
+import { leftControlsWidth } from './controlsClearance'
 import 'leaflet.photon/leaflet.photon.css'
 import './addressSearch.css'
 
@@ -14,7 +15,8 @@ require('leaflet.photon')
 // The search settings and what happens when an address is chosen are from the WRvotes ward map:
 // https://github.com/CivicTechWR/WRvotes/blob/master/docs/assets/js/show-map.js
 // Photon (https://photon.komoot.io) is a free address search built on OpenStreetMap data.
-const WATERLOO_REGION_BBOX = [-80.7907, 43.2281, -80.0834, 43.6032]
+// Unlike WRvotes, results are limited to the region's actual extent (regionExtent): WRvotes' box stops short of the
+// region's western edge, leaving out the west of Wellesley and Wilmot townships.
 const ADDRESS_ZOOM = 16
 
 // A result's title (the place's name, or its house number and street) and details (its type, city, province and
@@ -61,7 +63,8 @@ const pinLabel = (feature) => {
 // The address search box in the map's top-left corner. Choosing an address puts a pin on it, zooms to the area
 // that contains it at the shown boundary level, and passes that area to onAreaFound.
 // An address outside every area (e.g. outside the wards' three cities) just gets the pin and a zoom to it.
-export default function AddressSearch({ onAreaFound }) {
+// regionExtent: [[south, west], [north, east]], the area results are limited to
+export default function AddressSearch({ onAreaFound, regionExtent }) {
   const map = useMap()
   const onAreaFoundRef = useRef(onAreaFound)
   onAreaFoundRef.current = onAreaFound
@@ -79,22 +82,15 @@ export default function AddressSearch({ onAreaFound }) {
         keyboard: false,
       }).bindTooltip(() => pinLabel(feature), { direction: 'top', offset: [0, -34] }).addTo(map)
 
-      // Only the shown level's areas are on the map, and only boundary areas have a level, so this looks through
-      // the shown level. leaflet-pip only needs something with eachLayer.
-      const shownAreas = { eachLayer: (fn) => map.eachLayer(layer => layer.feature?.properties?.level && fn(layer)) }
-      const [area] = leafletPip.pointInLayer([lng, lat], shownAreas, true)
-
+      const area = findShownArea(map, latlng)
       if (!area) {
         map.setView(latlng, ADDRESS_ZOOM)
         return
       }
 
       // Fit the whole area beside the Boundaries and Amenities lists, when the map is wide enough to leave room
-      const leftControls = map.getContainer().querySelector('.leaflet-top.leaflet-left')
-      const controlsWidth = leftControls?.offsetWidth ?? 0
-      const leftPadding = map.getSize().x - controlsWidth > 320 ? controlsWidth : 0
       map.fitBounds(area.getBounds(), {
-        paddingTopLeft: [leftPadding + 20, 20],
+        paddingTopLeft: [leftControlsWidth(map) + 20, 20],
         paddingBottomRight: [20, 20],
         maxZoom: ADDRESS_ZOOM,
       })
@@ -106,7 +102,8 @@ export default function AddressSearch({ onAreaFound }) {
       placeholder: 'Type your address',
       minChar: 3,
       includePosition: true,
-      bbox: WATERLOO_REGION_BBOX,
+      // Photon wants [west, south, east, north]
+      bbox: [regionExtent[0][1], regionExtent[0][0], regionExtent[1][1], regionExtent[1][0]],
       lang: 'en',
       position: 'topleft',
       noResultLabel: 'No addresses found',
@@ -136,7 +133,7 @@ export default function AddressSearch({ onAreaFound }) {
       control.remove()
       pin?.remove()
     }
-  }, [map])
+  }, [map, regionExtent])
 
   return null
 }
