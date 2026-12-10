@@ -1,7 +1,7 @@
 'use client'
 import { useState } from "react";
 
-// Colours a score: green above average, pink around average, purple below average.
+// Colours a score: green above average, yellow around average, red below average.
 // ±0.43 splits a normal distribution into thirds, like the map's three access tiers
 const getScoreStyle = (scoreVal) => {
   const score = parseFloat(scoreVal);
@@ -9,10 +9,10 @@ const getScoreStyle = (scoreVal) => {
 
   if (score >= 1.0) return 'bg-[#00B88A]/30 text-[#006b50]';
   if (score >= 0.43) return 'bg-[#00B88A]/15 text-[#006b50]';
-  if (score <= -1.0) return 'bg-[#7378cc]/30 text-[#404373]';
-  if (score <= -0.43) return 'bg-[#7378cc]/15 text-[#404373]';
-  if (Math.abs(score) < 0.15) return 'bg-[#DE54A0]/10 text-[#8a3463]';
-  return 'bg-[#DE54A0]/25 text-[#8a3463]';
+  if (score <= -1.0) return 'bg-[#DB162F]/30 text-[#404373]';
+  if (score <= -0.43) return 'bg-[#DB162F]/15 text-[#404373]';
+  if (Math.abs(score) < 0.15) return 'bg-[#FFC800]/10 text-[#8a3463]';
+  return 'bg-[#FFC800]/25 text-[#8a3463]';
 };
 
 // One decimal place with a sign, e.g. +1.2, 0.0, −0.4
@@ -141,11 +141,11 @@ export default function OneMillionNeighboursTable({
               <span>Most Access</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-[#DE54A0] inline-block"></span>
+              <span className="w-3 h-3 rounded bg-[#FFC800] inline-block"></span>
               <span>Average Access</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-[#7378cc] inline-block"></span>
+              <span className="w-3 h-3 rounded bg-[#DB162F] inline-block"></span>
               <span>Least Access</span>
             </div>
           </div>

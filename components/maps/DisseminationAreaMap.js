@@ -21,8 +21,8 @@ const MapControllerWrapper = dynamic(() => Promise.resolve(({ children }) => <>{
 
 const categories = [
   { name: 1, color: '#00B88A', label: 'Most access' },
-  { name: 2, color: '#DE54A0', label: 'Average access' },
-  { name: 3, color: '#7378cc', label: 'Least access' }
+  { name: 2, color: '#FFC800', label: 'Average access' },
+  { name: 3, color: '#DB162F', label: 'Least access' }
 ]
 
 // Areas are filled with their access tier's colour. The grey outline lets neighbouring areas in the same tier
@@ -353,9 +353,11 @@ export default function DisseminationAreaMap({ areas, rankings, parksGeojson, am
             scrollWheelZoom={false}
         >
           <TileLayer
-              attribution='&copy; <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution='&copy; <a href="https://carto.com/attribution/" target="_blank">Carto</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+              url="https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png?key=cb1_5ny6_1_9445703c412c1b351df8e68f"
           />
+
+
 
           {/* Only one boundary level is shown at a time, so they share a pane */}
           <Pane name="boundaries" style={{ zIndex: 410 }} />
@@ -377,7 +379,7 @@ export default function DisseminationAreaMap({ areas, rankings, parksGeojson, am
             ))}
           </TitledLayersControl>
 
-          <TitledLayersControl title="Amenities" position="topleft" collapsed={false}>
+          <TitledLayersControl title="Services" position="topleft" collapsed={false}>
             {parksGeojson && (
                 <LayersControlOverlay name={parksLayerName}>
                   <GeoJSON
