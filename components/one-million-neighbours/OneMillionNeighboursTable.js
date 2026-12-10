@@ -4,7 +4,7 @@ import { getScoreStyle, formatScore } from "components/one-million-neighbours/sc
 
 // The ticked rows are the services the map ranks neighbourhoods by.
 // selectedRegions: a column for each neighbourhood selected on the map, with its score for each service
-// selectionScores: the "Custom selection" average when two or more are selected, otherwise null
+// selectionScores: the "Combined selection" average when two or more are selected, otherwise null
 export default function OneMillionNeighboursTable({
                                                     assetTypes = [],
                                                     selectedAssets = {},
@@ -13,7 +13,7 @@ export default function OneMillionNeighboursTable({
                                                     selectionScores = null,
                                                   }) {
   const selectedAssetCount = Object.values(selectedAssets || {}).filter(Boolean).length;
-  // With two or more neighbourhoods selected, their own columns are shown beside the "Custom selection" average
+  // With two or more neighbourhoods selected, their own columns are shown beside the "Combined selection" average
   // to start, and can be collapsed to just the average
   const [isExpanded, setIsExpanded] = useState(true);
 
@@ -61,7 +61,7 @@ export default function OneMillionNeighboursTable({
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                       </svg>
                     </button>
-                    <span>Custom selection</span>
+                    <span>Combined selection</span>
                   </div>
                 </th>
               )}

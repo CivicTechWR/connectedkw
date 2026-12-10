@@ -51,7 +51,7 @@ const toAreaFeatureCollection = (rows, level) => {
     }
 }
 
-// The "Custom selection" column: each asset's score averaged over the selected neighbourhoods, weighted by
+// The "Combined selection" column: each asset's score averaged over the selected neighbourhoods, weighted by
 // their 2025 population, so a neighbourhood with more people counts for more
 const averageScores = (regions) => {
     const totalPopulation = regions.reduce((sum, region) => sum + region.population, 0)

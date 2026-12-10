@@ -23,31 +23,33 @@ export const BOUNDARY_LEVELS = {
     csd: {
         label: 'Municipalities',
         shortLabel: 'Municipalities',
-        legendTitle: 'Access ranking (municipalities)',
+        legendTitle: 'Access ranking (Municipalities)',
+        coverageNote: 'Cities and townships in Waterloo Region',
         getId: area => area.CSDUID,
         getName: area => area.CSDNAME,
     },
     wards: {
         label: 'Wards',
         shortLabel: 'Wards',
-        legendTitle: 'Access ranking (wards)',
+        legendTitle: 'Access ranking (Wards)',
         coverageNote: 'Kitchener, Waterloo and Cambridge only',
         // e.g. "Cambridge Ward 1", which already includes the city
         getId: area => area.WARD,
         getName: area => area.WARD,
     },
     ada: {
-        label: 'Aggregate dissemination areas',
+        label: 'Aggregate Dissemination Areas',
         shortLabel: 'ADAs',
         legendTitle: 'Access ranking (ADAs)',
+        coverageNote: 'Blocks of 5,000-15,000 people defined by Statistics Canada',
         getId: area => area.ADAUID,
         // e.g. "Breslau, Bloomingdale, Maryhill"
         getName: area => area.name || `Aggregate dissemination area ${area.ADAUID}`,
     },
     planning: {
-        label: 'Planning areas',
-        shortLabel: 'Planning areas',
-        legendTitle: 'Access ranking (planning areas)',
+        label: 'Planning Areas',
+        shortLabel: 'Planning Areas',
+        legendTitle: 'Access ranking (Planning Areas)',
         coverageNote: 'Cities and township settlement areas only',
         // Each city defines its own, e.g. "Kitchener Planning Community". NAME is unique across all of them.
         getId: area => area.NAME,
@@ -55,9 +57,10 @@ export const BOUNDARY_LEVELS = {
         getSubtitle: area => area.TYPE,
     },
     da: {
-        label: 'Dissemination areas',
+        label: 'Dissemination Areas',
         shortLabel: 'DAs',
         legendTitle: 'Access ranking (DAs)',
+        coverageNote: 'Blocks of 400-700 people defined by Statistics Canada',
         getId: area => area.DAUID,
         getName: area => `Dissemination area ${area.DAUID}`,
         getSubtitle: area => area.city,
