@@ -140,7 +140,8 @@ const areaPopupContent = (feature, assetTypes, selectedAssets, compact) => {
     row.appendChild(scoreCell)
     rows.appendChild(row)
   })
-  const table = element('table', `w-full ${compact ? 'mt-1' : 'mt-2'}`)
+  content.appendChild(element('div', `font-semibold ${compact ? 'mt-1' : 'mt-2'}`, 'Neighbourhood score by:'))
+  const table = element('table', `w-full ${compact ? 'mt-0' : 'mt-0.5'}`)
   table.appendChild(rows)
   content.appendChild(table)
 
