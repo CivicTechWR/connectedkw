@@ -29,6 +29,33 @@ const categories = [
   { name: 3, color: '#7378cc', label: 'Least access' }
 ]
 
+// Waterloo Region's extent as [[south, west], [north, east]], measured from its municipal boundaries in
+// December 2026, for if the municipalities don't load
+const REGION_EXTENT_FALLBACK = [[43.267, -80.869], [43.690, -80.188]]
+
+// The [[south, west], [north, east]] extent of a GeoJSON FeatureCollection of polygons
+const geojsonExtent = (collection) => {
+  let [south, west, north, east] = [Infinity, Infinity, -Infinity, -Infinity]
+  const visit = (coordinates) => {
+    if (typeof coordinates[0] === 'number') {
+      const [lng, lat] = coordinates
+      south = Math.min(south, lat); north = Math.max(north, lat)
+      west = Math.min(west, lng); east = Math.max(east, lng)
+    } else {
+      coordinates.forEach(visit)
+    }
+  }
+  collection.features.forEach(feature => feature.geometry && visit(feature.geometry.coordinates))
+  return Number.isFinite(south) ? [[south, west], [north, east]] : REGION_EXTENT_FALLBACK
+}
+
+// An extent grown on every side by a fraction of its size
+const padExtent = ([[south, west], [north, east]], fraction) => {
+  const dLat = (north - south) * fraction
+  const dLng = (east - west) * fraction
+  return [[south - dLat, west - dLng], [north + dLat, east + dLng]]
+}
+
 // Areas are filled with their access tier's colour. The grey outline lets neighbouring areas in the same tier
 // still be told apart, and selected areas get a darker, thicker outline and a stronger fill.
 const areaStyle = (category, isSelected) => ({
@@ -215,7 +242,28 @@ function MapController({ setSelectedAreas, featureClickedRef, setRankingLevel, s
   return null
 }
 
-function LassoSelection({ lassoEnabled, setSelectedAreas }) {
+// Keeps the map on Waterloo Region: it can't be dragged far past the region, or zoomed out further than it takes to
+// show all of it. That zoom depends on the map's size, so it's worked out again when the map is resized.
+function KeepToRegion({ regionExtent }) {
+  const { useMap } = require('react-leaflet')
+  const map = useMap()
+
+  useEffect(() => {
+    map.setMaxBounds(padExtent(regionExtent, 0.15))
+    const updateMinZoom = () => map.setMinZoom(map.getBoundsZoom(padExtent(regionExtent, 0.05)))
+    updateMinZoom()
+    map.on('resize', updateMinZoom)
+    return () => {
+      map.off('resize', updateMinZoom)
+      map.setMaxBounds(null)
+    }
+  }, [map, regionExtent])
+
+  return null
+}
+
+// The lasso button lets one freehand selection be drawn, then turns itself off
+function LassoSelection({ lassoEnabled, setLassoEnabled, setSelectedAreas }) {
   const { useMap } = require('react-leaflet')
   const map = useMap()
   const lassoRef = useRef(null)
@@ -257,6 +305,7 @@ function LassoSelection({ lassoEnabled, setSelectedAreas }) {
           if (lassoedAreas.length > 0) {
             setSelectedAreas(lassoedAreas)
           }
+          setLassoEnabled(false)
         }
 
         map.on('lasso.finished', handleLassoFinished)
@@ -269,7 +318,7 @@ function LassoSelection({ lassoEnabled, setSelectedAreas }) {
         map.off('lasso.finished')
       }
     }
-  }, [map, setSelectedAreas])
+  }, [map, setLassoEnabled, setSelectedAreas])
 
   useEffect(() => {
     if (!map || !lassoRef.current) return
@@ -288,10 +337,11 @@ function LassoSelection({ lassoEnabled, setSelectedAreas }) {
   return null
 }
 
-// The map's top-right corner: the zoom buttons, with the `tools` buttons to their left and the `legend` below.
-// All three are added together so they always come in that order. The tools and legend are React content,
-// rendered into Leaflet controls so they stack with the zoom buttons instead of overlapping them.
-function TopRightControls({ tools, legend }) {
+// The map's top-right corner: the zoom buttons, with the `tools` buttons and a reset-view button to their left and
+// the `legend` below. All three are added together so they always come in that order. The tools and legend are
+// React content, rendered into Leaflet controls so they stack with the zoom buttons instead of overlapping them.
+// regionExtent: what the reset-view button shows
+function TopRightControls({ tools, legend, regionExtent }) {
   const { useMap } = require('react-leaflet')
   const useIsNarrowMap = require('./useIsNarrowMap').default
   const map = useMap()
@@ -333,7 +383,28 @@ function TopRightControls({ tools, legend }) {
   if (!containers) return null
   return (
       <>
-        {createPortal(tools, containers.tools)}
+        {createPortal(
+            <>
+              {tools}
+              <button
+                  onClick={() => map.fitBounds(regionExtent, {
+                    // Beside the open Boundaries and Amenities lists, when the map is wide enough to leave room
+                    paddingTopLeft: [leftControlsWidth(map) + 10, 10],
+                    paddingBottomRight: [10, 10],
+                  })}
+                  title="Show the whole region"
+                  aria-label="Show the whole region"
+                  className="p-2 bg-white rounded shadow border-2 border-transparent text-gray-700 hover:bg-gray-100 transition-colors"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none"
+                     stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 10.5L12 3l9 7.5" />
+                  <path d="M5 9.5V21h5v-6h4v6h5V9.5" />
+                </svg>
+              </button>
+            </>,
+            containers.tools,
+        )}
         {createPortal(legend, containers.legend)}
       </>
   )
@@ -377,6 +448,9 @@ export default function DisseminationAreaMap({
   }, [compareEnabled])
 
   const selectedKeys = useMemo(() => new Set(selectedAreas.map(areaKey)), [selectedAreas])
+
+  // Waterloo Region's extent, from the municipalities, which cover all of it
+  const regionExtent = useMemo(() => areas?.csd ? geojsonExtent(areas.csd) : REGION_EXTENT_FALLBACK, [areas])
 
   // The click handlers below are attached once, when each layer is created, so they read these through refs
   const selectedKeysRef = useRef(selectedKeys)
@@ -475,6 +549,8 @@ export default function DisseminationAreaMap({
             zoomControl={false}
             // Scrolling over the map scrolls the page; zooming is with the buttons, double-click or pinch
             scrollWheelZoom={false}
+            // Dragging stops firmly at the edge of the region (KeepToRegion sets the edge)
+            maxBoundsViscosity={1.0}
         >
           <TileLayer
               attribution='&copy; <a href="https://openmaptiles.org/" target="_blank">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -539,14 +615,17 @@ export default function DisseminationAreaMap({
             />
             <LassoSelection
                 lassoEnabled={lassoEnabled}
+                setLassoEnabled={setLassoEnabled}
                 setSelectedAreas={setSelectedAreas}
             />
+            <KeepToRegion regionExtent={regionExtent} />
             <TopRightControls
+                regionExtent={regionExtent}
                 tools={
                   <>
                     <button
                         onClick={() => setLassoEnabled(!lassoEnabled)}
-                        title="Toggle Lasso"
+                        title="Draw a freehand lasso to select neighbourhoods"
                         aria-pressed={lassoEnabled}
                         className={`p-2 flex items-center justify-center bg-white rounded shadow-md border-2 transition-colors ${lassoEnabled ? 'border-blue-500 text-blue-500 bg-blue-50' : 'border-transparent text-gray-700 hover:bg-gray-50'}`}
                     >
@@ -558,7 +637,7 @@ export default function DisseminationAreaMap({
                     </button>
                     <button
                         onClick={() => setCompareEnabled(!compareEnabled)}
-                        title="Select multiple"
+                        title="Click multiple neighbourhoods to compare"
                         aria-pressed={compareEnabled}
                         className={`p-2 bg-white rounded shadow border-2 transition-colors ${compareEnabled ? 'border-blue-500 text-blue-500 bg-blue-50' : 'border-transparent text-gray-700 hover:bg-gray-100'}`}
                     >
@@ -589,7 +668,7 @@ export default function DisseminationAreaMap({
             />
           </MapControllerWrapper>
 
-          <AddressSearch onAreaFound={selectSearchedArea} />
+          <AddressSearch onAreaFound={selectSearchedArea} regionExtent={regionExtent} />
         </MapContainer>
       </div>
   )
