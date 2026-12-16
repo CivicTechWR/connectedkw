@@ -1,13 +1,12 @@
-import { getNeighbourhoodData, getNeighbourhoodGeography } from 'integrations/directus';
 import OneMillionNeighboursComponent from 'components/one-million-neighbours/OneMillionNeighboursComponent';
+import getOneMillionNeighboursData from 'components/one-million-neighbours/getOneMillionNeighboursData';
 
 export default async function OneMillionNeighboursPageEmbed() {
-  const neighbourhoodGeography = await getNeighbourhoodGeography()
-  const neighbourhoodData = await getNeighbourhoodData()
+  const data = await getOneMillionNeighboursData()
 
   return (
     <div className="h-screen w-screen">
-      <OneMillionNeighboursComponent neighbourhoodData={neighbourhoodData} neighbourhoodGeography={neighbourhoodGeography} />
+      <OneMillionNeighboursComponent {...data} />
     </div>
   )
 }

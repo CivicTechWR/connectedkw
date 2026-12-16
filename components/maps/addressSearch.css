@@ -1,0 +1,38 @@
+/* The address search box (AddressSearch.js), styled like Leaflet's other controls.
+   Its width leaves room for the zoom and selection buttons in the top-right corner on phones. */
+.leaflet-photon .photon-input,
+.leaflet-photon .photon-input:focus {
+  width: min(18rem, calc(100vw - 13rem));
+}
+
+.leaflet-photon .photon-input {
+  height: 36px;
+  padding: 0 10px;
+  border: 2px solid rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+  background-clip: padding-box;
+  background-color: #fff;
+  font-size: 14px;
+  color: #111827;
+}
+
+.leaflet-photon .photon-input:focus {
+  outline: 2px solid #3b82f6;
+  outline-offset: 0;
+}
+
+/* The results list under the search box */
+ul.photon-autocomplete {
+  border-radius: 4px;
+  font-size: 14px;
+  color: #111827;
+}
+
+.photon-autocomplete li small {
+  color: #4b5563;
+}
+
+/* The plugin highlights the chosen result in dark blue behind dark text, which is hard to read */
+.photon-autocomplete li.on {
+  background-color: #eff6ff;
+}

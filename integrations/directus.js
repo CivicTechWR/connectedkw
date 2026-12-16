@@ -20,6 +20,8 @@ import { getServerSession } from "next-auth"
 import { options } from "utils/auth/options"
 
 import { revalidatePath } from 'next/cache';
+import { SCORE_FIELDS } from 'components/one-million-neighbours/boundaryLevels';
+
 const directus = createDirectus(process.env.DIRECTUS_URL)
   .with(rest())
   .with(staticToken(process.env.DIRECTUS_TOKEN));
@@ -962,6 +964,8 @@ const getNeighbourhoodData = async () => {
     })
   );
 
+  console.log(data[0]);
+
   return data;
 }
 
@@ -974,6 +978,96 @@ const getNeighbourhoodGeography = async () => {
 
   return data
 };
+
+// The One Million Neighbours boundary datasets all have a 2025 population estimate and the same 2025 score
+// for each service, which are used to rank areas into access tiers
+const BOUNDARY_FIELDS = ['population_2025_estimate', ...Object.values(SCORE_FIELDS), 'geometry']
+
+const getDisseminationAreas = async () => {
+  const data = await directus.request(
+    readItems('map_for_web', {
+      fields: ['DAUID', 'city', ...BOUNDARY_FIELDS],
+      limit: -1,
+    })
+  );
+
+  return data
+};
+
+const getAggregateDisseminationAreas = async () => {
+  const data = await directus.request(
+    readItems('ada_with_scores_and_names', {
+      fields: ['ADAUID', 'name', ...BOUNDARY_FIELDS],
+      limit: -1,
+    })
+  );
+
+  return data
+};
+
+// Census subdivisions, i.e. the region's seven municipalities
+const getCensusSubdivisions = async () => {
+  const data = await directus.request(
+    readItems('csd_with_scores', {
+      fields: ['CSDUID', 'CSDNAME', ...BOUNDARY_FIELDS],
+      limit: -1,
+    })
+  );
+
+  return data
+};
+
+// City wards in Kitchener, Waterloo and Cambridge
+const getWards = async () => {
+  const data = await directus.request(
+    readItems('wards_with_scores', {
+      fields: ['WARD', 'CITY', ...BOUNDARY_FIELDS],
+      limit: -1,
+    })
+  );
+
+  return data
+};
+
+// Each city's own planning boundaries, e.g. Kitchener planning communities and township settlement areas
+const getPlanningBoundaries = async () => {
+  const data = await directus.request(
+    readItems('planning_boundaries_with_scores', {
+      fields: ['NAME', 'TYPE', ...BOUNDARY_FIELDS],
+      limit: -1,
+    })
+  );
+
+  return data
+};
+
+// Parks and amenity points for the map's "Amenities" layers, with only the fields their hover labels use
+// (components/maps/amenityLayers.js). Each collection has its own function rather than one that takes a
+// collection name, because this file's exports are server actions that browsers can call.
+const getAmenityPoints = (collection, fields) => directus.request(
+  readItems(collection, {
+    fields: [...fields, 'geometry'],
+    limit: -1,
+  })
+);
+
+const getParks = async () => getAmenityPoints('parks', ['name', 'nearby_population_2025_estimate']);
+const getChildcare = async () => getAmenityPoints('childcare', [
+  'name', 'program_options', 'language', 'nearby_children_under_10_2025_estimate',
+]);
+const getCommunitySpaces = async () => getAmenityPoints('community', [
+  'name', 'description', 'nearby_population_2025_estimate',
+]);
+const getHealthcare = async () => getAmenityPoints('health', ['name', 'type', 'nearby_population_2025_estimate']);
+const getLibraries = async () => getAmenityPoints('libraries', ['name', 'nearby_population_2025_estimate']);
+const getSchools = async () => getAmenityPoints('schools', [
+  'name', 'operator', 'language', 'nearby_children_under_20_2025_estimate',
+]);
+const getTransit = async () => getAmenityPoints('transit', [
+  'name', 'operator', 'light_rail', 'nearby_routes',
+  'shelter_confirmed', 'bench_confirmed', 'light_confirmed', 'bin_confirmed',
+  'pedestrian_commuters_2025_estimate', 'transit_commuters_2025_estimate',
+]);
 
 export {
   getEvents,
@@ -1008,4 +1102,16 @@ export {
   directusClient,
   getNeighbourhoodData,
   getNeighbourhoodGeography,
+  getDisseminationAreas,
+  getAggregateDisseminationAreas,
+  getCensusSubdivisions,
+  getWards,
+  getPlanningBoundaries,
+  getParks,
+  getChildcare,
+  getCommunitySpaces,
+  getHealthcare,
+  getLibraries,
+  getSchools,
+  getTransit,
 };
