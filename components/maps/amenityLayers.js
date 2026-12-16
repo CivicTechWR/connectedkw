@@ -73,7 +73,7 @@ const languageLine = (language) => language && `${language.includes(',') ? 'Lang
 
 // The parks layer's hover label, alongside the amenity layers' below
 export const parkTooltip = ({ name, nearby_population_2025_estimate }) => [
-  name || 'Park',
+  name || 'Green space',
   peopleWithin(nearby_population_2025_estimate, 'within 400 m'),
 ].filter(Boolean)
 

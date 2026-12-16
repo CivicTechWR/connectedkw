@@ -12,12 +12,12 @@ import { BOUNDARY_LEVELS, areaKey } from "components/one-million-neighbours/boun
 // The services neighbourhoods can be ranked by, in the order the table lists them.
 // Each key has a score column in SCORE_FIELDS (boundaryLevels.js)
 const ASSET_TYPES = [
-    { key: 'parks', label: 'Green Space' },
+    { key: 'parks', label: 'Green space' },
     { key: 'schools', label: 'Schools' },
     { key: 'libraries', label: 'Libraries' },
     { key: 'health', label: 'Healthcare' },
     { key: 'transit', label: 'Transit' },
-    { key: 'community_spaces', label: 'Community Spaces' },
+    { key: 'community_spaces', label: 'Community spaces' },
     { key: 'childcare', label: 'Childcare' },
 ];
 
