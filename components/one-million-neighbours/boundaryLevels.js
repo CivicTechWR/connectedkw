@@ -32,7 +32,7 @@ export const BOUNDARY_LEVELS = {
         label: 'Wards',
         shortLabel: 'Wards',
         legendTitle: 'Access ranking (Wards)',
-        coverageNote: 'Kitchener, Waterloo and Cambridge only',
+        coverageNote: 'Municipal wards in Waterloo Region',
         // e.g. "Cambridge Ward 1", which already includes the city
         getId: area => area.WARD,
         getName: area => area.WARD,
@@ -41,7 +41,7 @@ export const BOUNDARY_LEVELS = {
         label: 'Aggregate Dissemination Areas',
         shortLabel: 'ADAs',
         legendTitle: 'Access ranking (ADAs)',
-        coverageNote: 'Blocks of 5,000-15,000 people defined by Statistics Canada',
+        coverageNote: 'Blocks of approx. 5k-15k people, defined by Statistics Canada',
         getId: area => area.ADAUID,
         // e.g. "Breslau, Bloomingdale, Maryhill"
         getName: area => area.name || `Aggregate dissemination area ${area.ADAUID}`,
@@ -60,7 +60,7 @@ export const BOUNDARY_LEVELS = {
         label: 'Dissemination Areas',
         shortLabel: 'DAs',
         legendTitle: 'Access ranking (DAs)',
-        coverageNote: 'Blocks of 400-700 people defined by Statistics Canada',
+        coverageNote: 'Blocks of approx. 400-700 people, defined by Statistics Canada',
         getId: area => area.DAUID,
         getName: area => `Dissemination area ${area.DAUID}`,
         getSubtitle: area => area.city,
@@ -68,7 +68,7 @@ export const BOUNDARY_LEVELS = {
 }
 
 // The level the map shows first
-export const DEFAULT_LEVEL = 'ada'
+export const DEFAULT_LEVEL = 'wards'
 
 // Identifies an area feature across all the levels
 export const areaKey = (feature) => `${feature.properties.level}:${feature.properties.id}`
