@@ -247,12 +247,12 @@ function ParkTreesOnGround() {
 
 // Clears the selection when the map itself is clicked, follows the boundary radio buttons in the layer control,
 // and counts the ticked amenity layers (the only overlays) for the Amenities button
-function MapController({ setSelectedAreas, featureClickedRef, setRankingLevel, setShownAmenityCount }) {
+function MapController({ setSelectedAreas, featureClickedRef, lassoFinishedRef, setRankingLevel, setShownAmenityCount }) {
   const { useMapEvents } = require('react-leaflet')
 
   useMapEvents({
     click() {
-      if (featureClickedRef.current) return
+      if (featureClickedRef.current || lassoFinishedRef.current) return
       setSelectedAreas([])
     },
     baselayerchange(e) {
@@ -274,15 +274,25 @@ function MapController({ setSelectedAreas, featureClickedRef, setRankingLevel, s
   return null
 }
 
-// Keeps the map on Waterloo Region: it can't be dragged far past the region, or zoomed out further than it takes to
-// show all of it. That zoom depends on the map's size, so it's worked out again when the map is resized.
+// How far past the region's edge the map can be moved, as a fraction of the region's size (about 19 km north and
+// south). The popup of a neighbourhood at the edge needs that room: Leaflet moves the map to fit the popup in, then
+// moves it back inside these limits.
+const REGION_MARGIN = 0.4
+
+// The map zooms in half levels: each press of + or −, or double-click, is half a level, and the map can rest between
+// whole levels. Map tiles are slightly softer at the half levels, since Leaflet stretches the nearest whole level's.
+const ZOOM_STEP = 0.5
+
+// Keeps the map on Waterloo Region: it can't be dragged far past the region, or zoomed out more than a whole level
+// beyond showing all of it, where the region fills a bit under half the map. That zoom depends on the map's size, so
+// it's worked out again when the map is resized.
 function KeepToRegion({ regionExtent }) {
   const { useMap } = require('react-leaflet')
   const map = useMap()
 
   useEffect(() => {
-    map.setMaxBounds(padExtent(regionExtent, 0.15))
-    const updateMinZoom = () => map.setMinZoom(map.getBoundsZoom(padExtent(regionExtent, 0.05)))
+    map.setMaxBounds(padExtent(regionExtent, REGION_MARGIN))
+    const updateMinZoom = () => map.setMinZoom(map.getBoundsZoom(padExtent(regionExtent, 0.05)) - 1)
     updateMinZoom()
     map.on('resize', updateMinZoom)
     return () => {
@@ -294,8 +304,9 @@ function KeepToRegion({ regionExtent }) {
   return null
 }
 
-// The lasso button lets one freehand selection be drawn, then turns itself off
-function LassoSelection({ lassoEnabled, setLassoEnabled, setSelectedAreas }) {
+// The lasso button lets one freehand selection be drawn, then turns itself off.
+// lassoFinishedRef: set briefly when a lasso is finished, so the click handlers ignore the click it ends with
+function LassoSelection({ lassoEnabled, setLassoEnabled, setSelectedAreas, lassoFinishedRef }) {
   const { useMap } = require('react-leaflet')
   const map = useMap()
   const lassoRef = useRef(null)
@@ -316,6 +327,12 @@ function LassoSelection({ lassoEnabled, setLassoEnabled, setSelectedAreas }) {
         }
 
         const handleLassoFinished = (event) => {
+          // Letting go of the mouse to finish the lasso also clicks whatever is under it. The lasso is already off
+          // by the time that click arrives, so without this it would replace the lassoed areas with the one area
+          // under the mouse, or clear them if it's over the empty map.
+          lassoFinishedRef.current = true
+          setTimeout(() => { lassoFinishedRef.current = false }, 50)
+
           const lassoedAreas = []
           const addArea = (layer) => {
             const feature = layer.feature
@@ -350,7 +367,7 @@ function LassoSelection({ lassoEnabled, setLassoEnabled, setSelectedAreas }) {
         map.off('lasso.finished')
       }
     }
-  }, [map, setLassoEnabled, setSelectedAreas])
+  }, [map, setLassoEnabled, setSelectedAreas, lassoFinishedRef])
 
   useEffect(() => {
     if (!map || !lassoRef.current) return
@@ -461,6 +478,7 @@ export default function DisseminationAreaMap({
   const popupRef = useRef(null)
 
   const featureClickedRef = useRef(false)
+  const lassoFinishedRef = useRef(false)
   const lassoEnabledRef = useRef(lassoEnabled)
   const compareEnabledRef = useRef(compareEnabled)
   const [isMounted, setIsMounted] = useState(false)
@@ -525,6 +543,8 @@ export default function DisseminationAreaMap({
     layer.on({
       click: (e) => {
         if (e.originalEvent) e.originalEvent.stopPropagation()
+        // The click that ends a lasso, which shouldn't undo its selection
+        if (lassoFinishedRef.current) return
         featureClickedRef.current = true
         setTimeout(() => { featureClickedRef.current = false }, 50)
 
@@ -583,6 +603,8 @@ export default function DisseminationAreaMap({
             scrollWheelZoom={false}
             // Dragging stops firmly at the edge of the region (KeepToRegion sets the edge)
             maxBoundsViscosity={1.0}
+            zoomSnap={ZOOM_STEP}
+            zoomDelta={ZOOM_STEP}
         >
           <TileLayer
               attribution='&copy; <a href="https://carto.com/attribution/" target="_blank">Carto</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -644,6 +666,7 @@ export default function DisseminationAreaMap({
             <MapController
                 setSelectedAreas={setSelectedAreas}
                 featureClickedRef={featureClickedRef}
+                lassoFinishedRef={lassoFinishedRef}
                 setRankingLevel={setRankingLevel}
                 setShownAmenityCount={setShownAmenityCount}
             />
@@ -651,6 +674,7 @@ export default function DisseminationAreaMap({
                 lassoEnabled={lassoEnabled}
                 setLassoEnabled={setLassoEnabled}
                 setSelectedAreas={setSelectedAreas}
+                lassoFinishedRef={lassoFinishedRef}
             />
             <KeepToRegion regionExtent={regionExtent} />
             <ParkTreesOnGround />
