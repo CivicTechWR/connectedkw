@@ -26,6 +26,6 @@ export const getScoreStyle = (scoreVal) => {
 export const formatScore = (score) => {
   if (!Number.isFinite(score)) return '–';
   const rounded = Math.round(score * 10) / 10;
-  if (rounded === 0) return '0.0';
+  if (rounded === 0) return '0';
   return rounded > 0 ? `+${rounded.toFixed(1)}` : `−${Math.abs(rounded).toFixed(1)}`;
 };

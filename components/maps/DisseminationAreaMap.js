@@ -182,7 +182,7 @@ const areaPopupContent = (feature, assetTypes, selectedAssets, compact) => {
   table.appendChild(rows)
   content.appendChild(table)
 
-  content.appendChild(element('div', `text-xs text-gray-500 ${compact ? 'mt-1' : 'mt-2'}`, '0 = Waterloo Region average'))
+  content.appendChild(element('div', `text-xs text-gray-500 ${compact ? 'mt-1' : 'mt-2'}`, 'These scores measure service levels weighted by population. A score of 0 represents the Waterloo Region average.'))
   return content
 }
 
