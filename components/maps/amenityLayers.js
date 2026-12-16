@@ -117,7 +117,7 @@ export const AMENITY_LAYERS = {
   }),
   health: amenityLayer({
     label: 'Healthcare', zIndex: 470,
-    // The dark ring keeps the red badge distinct on the red "Least access" areas
+    // The dark ring keeps the red badge distinct on the red "Less access" areas
     icon: badgeIcon({ drawing: 'medicalCross', fill: '#DC2626', ring: '#7F1D1D' }),
     tooltip: (p) => [
       p.name || healthcareType(p.type),
@@ -138,7 +138,7 @@ export const AMENITY_LAYERS = {
         // Some stops have two operators, separated by a semicolon
         [p.operator?.split(';').join(', '), p.light_rail === 'yes' && 'ION light rail'].filter(Boolean).join(' · '),
         p.nearby_routes && `${p.nearby_routes.includes(',') ? 'Routes' : 'Route'} ${p.nearby_routes}`,
-        confirmed.length > 0 && `${capitalize(listOf(confirmed))} confirmed`,
+        confirmed.length > 0 && `${capitalize(listOf(confirmed))}`,
         walk && transit && `Approximately ${walk} pedestrian and ${transit} transit commuters live within 400 m`,
       ]
     },

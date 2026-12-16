@@ -1,4 +1,4 @@
-// Rank areas into three access tiers (1 = most access, 2 = average, 3 = least) from the assets ticked in the table.
+// Rank areas into three access tiers (1 = more access, 2 = average, 3 = less) from the assets ticked in the table.
 //
 // Every boundary level (municipalities, wards, ADAs, planning areas, DAs) is ranked the same way, separately from
 // the other levels: each area's scores for the selected assets are averaged into a combined metric, the areas are

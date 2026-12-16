@@ -24,9 +24,9 @@ const LayersControlBaseLayer = dynamic(() => import('react-leaflet').then(mod =>
 const MapControllerWrapper = dynamic(() => Promise.resolve(({ children }) => <>{children}</>), { ssr: false })
 
 const categories = [
-  { name: 1, color: '#00B88A', label: 'Most access' },
+  { name: 1, color: '#00B88A', label: 'More access' },
   { name: 2, color: '#FFC800', label: 'Average access' },
-  { name: 3, color: '#DB162F', label: 'Least access' }
+  { name: 3, color: '#DB162F', label: 'Less access' }
 ]
 
 // Waterloo Region's extent as [[south, west], [north, east]], measured from its municipal boundaries in
@@ -165,7 +165,7 @@ const areaPopupContent = (feature, assetTypes, selectedAssets, compact) => {
   if (subtitle) content.appendChild(element('div', 'text-gray-500', subtitle))
   const population = population_2025_estimate === null || population_2025_estimate === '' ? NaN : Number(population_2025_estimate)
   if (Number.isFinite(population)) {
-    content.appendChild(element('div', compact ? 'mt-0.5' : 'mt-1', `2025 population estimate: ${population.toLocaleString('en-CA')}`))
+    content.appendChild(element('div', compact ? 'text-xs text-gray-500 mt-0.5' : 'text-xs text-gray-500 mt-1', `2025 population estimate: ${population.toLocaleString('en-CA')}`))
   }
 
   const rows = element('tbody', '')
@@ -177,12 +177,11 @@ const areaPopupContent = (feature, assetTypes, selectedAssets, compact) => {
     row.appendChild(scoreCell)
     rows.appendChild(row)
   })
-  content.appendChild(element('div', `font-semibold ${compact ? 'mt-1' : 'mt-2'}`, 'Neighbourhood score by:'))
   const table = element('table', `w-full ${compact ? 'mt-0' : 'mt-0.5'}`)
   table.appendChild(rows)
   content.appendChild(table)
 
-  content.appendChild(element('div', `text-xs text-gray-500 ${compact ? 'mt-1' : 'mt-2'}`, 'These scores measure service levels weighted by population. A score of 0 represents the Waterloo Region average.'))
+  content.appendChild(element('div', `text-xs text-gray-500 ${compact ? 'mt-1' : 'mt-2'}`, 'These scores measure level of service weighted by population. A score of 0 represents the Waterloo Region average.'))
   return content
 }
 

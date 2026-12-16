@@ -115,16 +115,16 @@ export default function OneMillionNeighboursTable({
           <div className="font-semibold text-gray-700 mb-2">Access Tiers</div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-[#00B88A] inline-block"></span>
-              <span>Most Access</span>
+              <span className="w-3 h-3 rounded-full bg-[#00B88A] inline-block"></span>
+              <span>More access</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-[#FFC800] inline-block"></span>
-              <span>Average Access</span>
+              <span className="w-3 h-3 rounded-full bg-[#FFC800] inline-block"></span>
+              <span>Average access</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-[#DB162F] inline-block"></span>
-              <span>Least Access</span>
+              <span className="w-3 h-3 rounded-full bg-[#DB162F] inline-block"></span>
+              <span>Less access</span>
             </div>
           </div>
         </div>
