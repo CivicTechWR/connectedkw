@@ -77,6 +77,16 @@ const PARK_GREEN = '#166534'
 const PARK_LIGHT_GREEN = '#bbf7d0'
 const PARK_PATTERN_ID = 'park-trees-pattern'
 
+// The park pattern's trees are tied to the ground (ParkTreesOnGround), so a park shows the same trees at every zoom
+// and they grow as the map is zoomed in. The 16px pattern tile is drawn at its own size at this zoom, where it
+// covers about 56 m: a typical neighbourhood park shows several trees.
+const PARK_PATTERN_ZOOM = 15
+// Zoomed further out, the trees would shrink below a pixel and shimmer, so the tile stops shrinking at 4px
+// (from zoom 13 out). By then the trees read as a fine texture anyway.
+const PARK_PATTERN_MIN_SCALE = 0.25
+// A fixed point the pattern's tiles line up on, so the trees stay put on the ground between zoom levels
+const PARK_PATTERN_ANCHOR = [43.45, -80.5]
+
 const treePath = (x, y) => `M${x} ${y - 3}l2.5 4.5h-5zM${x - 0.5} ${y + 1.5}h1v1.5h-1z`
 
 const parkStyle = {
@@ -212,6 +222,29 @@ const ParkPatternDefs = () => (
       </defs>
     </svg>
 )
+
+// Scales and places the park pattern for the current zoom (see PARK_PATTERN_ZOOM). Leaflet draws the parks in
+// pixel coordinates measured from a point that moves when the map zooms, so the pattern is moved to the same
+// fixed point on the ground each time, and scaled by 2 for each zoom level.
+function ParkTreesOnGround() {
+  const { useMap } = require('react-leaflet')
+  const map = useMap()
+
+  useEffect(() => {
+    const pattern = document.getElementById(PARK_PATTERN_ID)
+    if (!pattern) return
+    const update = () => {
+      const scale = Math.max(2 ** (map.getZoom() - PARK_PATTERN_ZOOM), PARK_PATTERN_MIN_SCALE)
+      const anchor = map.latLngToLayerPoint(PARK_PATTERN_ANCHOR)
+      pattern.setAttribute('patternTransform', `translate(${anchor.x} ${anchor.y}) scale(${scale})`)
+    }
+    update()
+    map.on('zoomend viewreset', update)
+    return () => map.off('zoomend viewreset', update)
+  }, [map])
+
+  return null
+}
 
 // Clears the selection when the map itself is clicked, follows the boundary radio buttons in the layer control,
 // and counts the ticked amenity layers (the only overlays) for the Amenities button
@@ -444,7 +477,11 @@ export default function DisseminationAreaMap({
 
   useEffect(() => {
     compareEnabledRef.current = compareEnabled
-    if (compareEnabled) setLassoEnabled(false)
+    if (compareEnabled) {
+      setLassoEnabled(false)
+      // Selecting multiple areas doesn't use popups, so one left open from before closes
+      popupRef.current?.popup.close()
+    }
   }, [compareEnabled])
 
   const selectedKeys = useMemo(() => new Set(selectedAreas.map(areaKey)), [selectedAreas])
@@ -453,15 +490,13 @@ export default function DisseminationAreaMap({
   const regionExtent = useMemo(() => areas?.csd ? geojsonExtent(areas.csd) : REGION_EXTENT_FALLBACK, [areas])
 
   // The click handlers below are attached once, when each layer is created, so they read these through refs
-  const selectedKeysRef = useRef(selectedKeys)
-  selectedKeysRef.current = selectedKeys
   const assetTypesRef = useRef(assetTypes)
   assetTypesRef.current = assetTypes
   const selectedAssetsRef = useRef(selectedAssets)
   selectedAssetsRef.current = selectedAssets
 
   // A popup always belongs to a selected neighbourhood, so it closes when that neighbourhood is deselected:
-  // with "Select multiple", by the lasso, by clicking the empty map, or by switching boundary level
+  // by the lasso, a searched address, clicking the empty map, or switching boundary level
   useEffect(() => {
     const open = popupRef.current
     if (open?.popup.isOpen() && !selectedKeys.has(areaKey(open.feature))) open.popup.close()
@@ -496,17 +531,15 @@ export default function DisseminationAreaMap({
 
         if (lassoEnabledRef.current) return
 
-        // "Select multiple" adds or removes the clicked area; otherwise it replaces the selection.
-        // The area's popup opens, unless the click deselected it.
+        // "Select multiple" adds or removes the clicked area, without a popup: the comparison table shows the
+        // selected areas side by side. Otherwise the click replaces the selection and opens the area's popup.
         if (compareEnabledRef.current) {
-          const wasSelected = selectedKeysRef.current.has(areaKey(feature))
           setSelectedAreas(prev => prev.some(f => areaKey(f) === areaKey(feature))
               ? prev.filter(f => areaKey(f) !== areaKey(feature))
               : [...prev, feature])
-          if (wasSelected) return
-        } else {
-          setSelectedAreas([feature])
+          return
         }
+        setSelectedAreas([feature])
         popupRef.current = {
           feature,
           ...openAreaPopup(layer._map, feature, e.latlng, assetTypesRef.current, selectedAssetsRef.current),
@@ -621,6 +654,7 @@ export default function DisseminationAreaMap({
                 setSelectedAreas={setSelectedAreas}
             />
             <KeepToRegion regionExtent={regionExtent} />
+            <ParkTreesOnGround />
             <TopRightControls
                 regionExtent={regionExtent}
                 tools={
